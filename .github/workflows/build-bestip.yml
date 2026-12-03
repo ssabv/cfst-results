@@ -1,0 +1,48 @@
+name: Build bestip (country-code version)
+
+on:
+  push:
+    branches: [main]
+    paths: [top50.txt]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate bestip.txt
+        run: |
+          python3 - <<'PYEOF'
+          import re, sys
+          COLO = {"HKG": "HK", "TPE": "TW", "KHH": "TW", "RMQ": "TW", "ICN": "KR", "NRT": "JP", "KIX": "JP", "FUK": "JP", "CTS": "JP", "NGO": "JP", "SIN": "SG", "BKK": "TH", "CNX": "TH", "KUL": "MY", "PNH": "KH", "SGN": "VN", "HAN": "VN", "MNL": "PH", "CEB": "PH", "CGK": "ID", "DPS": "ID", "DAC": "BD", "CMB": "LK", "KHI": "PK", "LHE": "PK", "ISB": "PK", "DEL": "IN", "BOM": "IN", "MAA": "IN", "BLR": "IN", "HYD": "IN", "CCU": "IN", "AMD": "IN", "JFK": "US", "EWR": "US", "IAD": "US", "MIA": "US", "ATL": "US", "ORD": "US", "DFW": "US", "LAX": "US", "SJC": "US", "SEA": "US", "SLC": "US", "DEN": "US", "PHX": "US", "IAH": "US", "MSP": "US", "DTW": "US", "CLT": "US", "PHL": "US", "BOS": "US", "BWI": "US", "RDU": "US", "SFO": "US", "SAN": "US", "TPA": "US", "STL": "US", "MCI": "US", "SMF": "US", "PDX": "US", "LAS": "US", "OAK": "US", "HNL": "US", "ANC": "US", "GUM": "US", "YYZ": "CA", "YVR": "CA", "YOW": "CA", "YUL": "CA", "YYC": "CA", "YEG": "CA", "GRU": "BR", "GIG": "BR", "CWB": "BR", "POA": "BR", "FOR": "BR", "BSB": "BR", "REC": "BR", "SSA": "BR", "EZE": "AR", "SCL": "CL", "LIM": "PE", "BOG": "CO", "MDE": "CO", "MEX": "MX", "QRO": "MX", "TIJ": "MX", "GDL": "MX", "MTY": "MX", "LHR": "GB", "MAN": "GB", "EDI": "GB", "DUB": "IE", "ORK": "IE", "AMS": "NL", "FRA": "DE", "MUC": "DE", "DRS": "DE", "HAM": "DE", "BER": "DE", "DUS": "DE", "STR": "DE", "CGN": "DE", "NUE": "DE", "LEJ": "DE", "PAR": "FR", "MRS": "FR", "LYS": "FR", "NCE": "FR", "CDG": "FR", "MAD": "ES", "BCN": "ES", "AGP": "ES", "VIE": "AT", "ZRH": "CH", "GVA": "CH", "MXP": "IT", "FCO": "IT", "LIN": "IT", "MIL": "IT", "PMO": "IT", "BRU": "BE", "CPH": "DK", "ARN": "SE", "GOT": "SE", "OSL": "NO", "HEL": "FI", "WAW": "PL", "PRG": "CZ", "VNO": "LT", "RIX": "LV", "TLL": "EE", "SOF": "BG", "OTP": "RO", "BUD": "HU", "BEG": "RS", "ZAG": "HR", "SKG": "GR", "ATH": "GR", "LIS": "PT", "OPO": "PT", "LUX": "LU", "KEF": "IS", "IST": "TR", "SAW": "TR", "ESB": "TR", "TLV": "IL", "AMM": "JO", "BEY": "LB", "DXB": "AE", "DOH": "QA", "RUH": "SA", "JED": "SA", "KWI": "KW", "BAH": "BH", "MCT": "OM", "JNB": "ZA", "CPT": "ZA", "NBO": "KE", "LOS": "NG", "ACC": "GH", "CMN": "MA", "RAK": "MA", "ALG": "DZ", "TUN": "TN", "GYD": "AZ", "TBS": "GE", "EVN": "AM", "TAS": "UZ", "ALA": "KZ", "NQZ": "KZ", "FRU": "KG", "DYU": "TJ", "ASB": "TM", "DME": "RU", "SVO": "RU", "LED": "RU", "SVX": "RU", "KGD": "RU", "KZN": "RU", "UFA": "RU", "OVB": "RU", "KJA": "RU", "IKT": "RU", "VVO": "RU", "KHV": "RU", "KRR": "RU", "MRV": "RU", "AER": "RU", "SYD": "AU", "MEL": "AU", "BNE": "AU", "PER": "AU", "ADL": "AU", "CBR": "AU", "AKL": "NZ", "WLG": "NZ", "CHC": "NZ", "NAN": "FJ", "POM": "PG", "KIV": "MD", "MSQ": "BY"}
+          src, dst = "top50.txt", "bestip.txt"
+          out, skipped = [], 0
+          pat = re.compile(r"^(\S+):(\d+)#(\S+) .*\[([0-9.]+)ms\]\s*$")
+          for line in open(src, encoding="utf-8"):
+              line = line.strip()
+              if not line:
+                  continue
+              m = pat.match(line)
+              if not m:
+                  skipped += 1
+                  continue
+              ip, port, colo, ms = m.group(1), m.group(2), m.group(3).upper(), m.group(4)
+              cc = COLO.get(colo)
+              if not cc:
+                  skipped += 1
+                  continue
+              out.append(f"{ip}:{port}#{cc}[{int(float(ms))}ms]")
+          open(dst, "w", encoding="utf-8").write("\n".join(out) + "\n")
+          print(f"written {len(out)} lines, skipped {skipped}")
+          PYEOF
+      - name: Commit bestip.txt
+        run: |
+          git config user.name "cfst-bot"
+          git config user.email "cfst-bot@users.noreply.github.com"
+          git add bestip.txt
+          git commit -m "build bestip.txt [skip ci]" || echo "no changes"
+          git push
